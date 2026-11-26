@@ -61,6 +61,12 @@ jobs:
           local-dir: ./ricoman/
           server-dir: ${{ secrets.FTP_LIVE_SERVER_DIR }}
           dangerous-clean-slate: false
+          # Fresh sync-state: the previous state had silently recorded files as
+          # uploaded that never actually transferred (flaky FTPS), so later
+          # deploys skipped them and they went stale on live. A new state name
+          # makes the action re-check EVERY file against the server and re-send
+          # anything missing/different. Additive — nothing is deleted.
+          state-name: .ftp-deploy-sync-state-resync-20261126.json
           timeout: 120000
           exclude: |
             **/.git*
@@ -80,6 +86,7 @@ jobs:
           local-dir: ./ricoman/
           server-dir: ${{ secrets.FTP_LIVE_SERVER_DIR }}
           dangerous-clean-slate: false
+          state-name: .ftp-deploy-sync-state-resync-20261126.json
           timeout: 120000
           exclude: |
             **/.git*
