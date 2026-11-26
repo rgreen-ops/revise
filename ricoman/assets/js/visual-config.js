@@ -1,3 +1,4 @@
+/* Deploy marker: 2026-11-26 — force re-upload (datasheet download attr was stale on live). */
 /**
  * Visual configurator — tap-through option tiles that narrow to one variant.
  * Reads the embedded JSON (axes + variants) and renders steps + a result panel.
