@@ -117,9 +117,15 @@ function ricoman_lead_autofill_crm( $data, $lead_id ) {
 
 	// Location — best effort, editable. Uses the Cloudflare country header when the
 	// site is behind Cloudflare (zero-dependency); a filter can supply richer geo.
-	$loc = ricoman_lead_locate();
-	if ( '' !== $loc ) {
-		update_post_meta( $lead_id, '_lead_location', $loc );
+	// FILL-EMPTY ONLY: never overwrite a location the visitor actually entered
+	// (e.g. the town/postcode captured by the download gate), only supply a
+	// best-effort fallback when no location was provided.
+	$existing = (string) get_post_meta( $lead_id, '_lead_location', true );
+	if ( '' === trim( $existing ) ) {
+		$loc = ricoman_lead_locate();
+		if ( '' !== $loc ) {
+			update_post_meta( $lead_id, '_lead_location', $loc );
+		}
 	}
 }
 add_action( 'ricoman_lead_captured', 'ricoman_lead_autofill_crm', 5, 2 );
