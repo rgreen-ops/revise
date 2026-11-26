@@ -2,6 +2,8 @@
 /**
  * Ricoman staff / team profiles.
  *
+ * Deploy marker: 2026-11-26 — force re-upload (designer/technical tick-boxes).
+ *
  * A `staff` post type with name (title), photo (featured image), job title,
  * email, phone and an optional bio (editor). Staff can be tagged onto news
  * articles and projects, and dropped onto any page via [ricoman_staff] /

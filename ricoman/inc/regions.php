@@ -2,6 +2,8 @@
 /**
  * Regional landing pages (targeted-ad microsites).
  *
+ * Deploy marker: 2026-11-26 — force re-upload (region team rework was stale on live).
+ *
  * Adds a shared `region` taxonomy to Projects and Team members so a single tag
  * drives regional marketing pages (e.g. /north-west-lighting-consultant/):
  *   - [ricoman_region_hero region="north-west"]     : big project-led hero.
