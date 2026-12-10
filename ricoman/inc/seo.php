@@ -249,6 +249,27 @@ add_filter( 'wpseo_robots_array', function ( $robots ) {
 	return $robots;
 }, 99 );
 
+// On staging, stop publishing a sitemap and strip any "Sitemap:" line from
+// robots.txt. A noindex staging site must NOT hand search engines a crawl map of
+// its URLs — that is what keeps Google "reading" staging and risks the live
+// site's rankings. robots.txt is deliberately LEFT crawlable (Disallow is empty)
+// so Googlebot can still fetch pages, see the noindex header/meta, and DROP any
+// existing staging listings — the correct way to deindex. Host-gated: the LIVE
+// site (ricoman.com) can never match, so its sitemaps are untouched.
+add_filter( 'wpseo_enable_xml_sitemap', function ( $enabled ) {
+	return ricoman_is_staging_site() ? false : $enabled;
+} );
+add_filter( 'wp_sitemaps_enabled', function ( $enabled ) {
+	return ricoman_is_staging_site() ? false : $enabled;
+} );
+add_filter( 'robots_txt', function ( $output ) {
+	if ( ricoman_is_staging_site() ) {
+		$output = preg_replace( '/^\s*Sitemap:.*$/mi', '', (string) $output );
+		$output = preg_replace( "/\n{3,}/", "\n\n", $output );
+	}
+	return $output;
+}, 99 );
+
 /* ---------------------------------------------------------------------------
  * Product canonicals — force self-canonical on the live /products/ URL.
  *
@@ -1126,7 +1147,7 @@ add_action( 'wp_head', 'ricoman_output_schema', 20 );
 
 // Make sure the homepage is in the core sitemap and add a Sitemap line to robots.
 add_filter( 'robots_txt', function ( $output ) {
-	if ( get_option( 'blog_public' ) ) {
+	if ( get_option( 'blog_public' ) && ! ricoman_is_staging_site() ) {
 		$sitemap = home_url( '/wp-sitemap.xml' );
 		if ( false === strpos( $output, 'Sitemap:' ) ) {
 			$output .= "\nSitemap: " . esc_url( $sitemap ) . "\n";
