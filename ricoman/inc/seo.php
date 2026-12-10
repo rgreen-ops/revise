@@ -1,5 +1,5 @@
 <?php
-/* Deploy marker: 2026-12-10 — force re-upload (staging sitemap suppression). */
+/* Deploy marker: 2026-12-10b — force re-upload (staging sitemap suppression; retry). */
 /**
  * SEO / GEO engine for the Ricoman theme.
  *
