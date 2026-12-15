@@ -195,6 +195,60 @@ add_action( 'template_redirect', function () {
 }, 5 );
 
 /* ---------------------------------------------------------------------------
+ * Breadcrumbs on /areas/ and its sub-pages (Home › Areas › …), auto-added so
+ * the regional pages read like the Stannah locations pages without hand-editing.
+ * ------------------------------------------------------------------------- */
+
+/** Is the current page the /areas/ page or a descendant of it? */
+function ricoman_area_is_area_page() {
+	if ( ! is_page() ) {
+		return false;
+	}
+	$id     = get_queried_object_id();
+	$parent = ricoman_area_parent_id();
+	if ( ! $id || ! $parent ) {
+		return false;
+	}
+	return $id === $parent || in_array( $parent, get_post_ancestors( $id ), true );
+}
+
+/** Home › [ancestors…] › current — same markup/classes as the theme breadcrumbs. */
+function ricoman_area_breadcrumbs_html() {
+	$id = get_queried_object_id();
+	if ( ! $id ) {
+		return '';
+	}
+	$crumbs = array( array( 'label' => __( 'Home', 'ricoman' ), 'url' => home_url( '/' ) ) );
+	foreach ( array_reverse( get_post_ancestors( $id ) ) as $aid ) {
+		$crumbs[] = array( 'label' => get_the_title( $aid ), 'url' => get_permalink( $aid ) );
+	}
+	$crumbs[] = array( 'label' => get_the_title( $id ), 'url' => '' );
+
+	$items = array();
+	$last  = count( $crumbs ) - 1;
+	foreach ( $crumbs as $i => $c ) {
+		$items[] = ( $i === $last || '' === $c['url'] )
+			? '<span aria-current="page">' . esc_html( $c['label'] ) . '</span>'
+			: '<a href="' . esc_url( $c['url'] ) . '">' . esc_html( $c['label'] ) . '</a>';
+	}
+	return '<nav class="ricoman-breadcrumbs" aria-label="' . esc_attr__( 'Breadcrumb', 'ricoman' ) . '">'
+		. implode( '<span class="sep" aria-hidden="true"> / </span>', $items )
+		. '</nav>';
+}
+
+// Prepend the breadcrumb to the page content on /areas/ + descendants.
+add_filter( 'the_content', function ( $content ) {
+	if ( is_admin() || ! in_the_loop() || ! is_main_query() || ! ricoman_area_is_area_page() ) {
+		return $content;
+	}
+	$bc = ricoman_area_breadcrumbs_html();
+	if ( '' === $bc ) {
+		return $content;
+	}
+	return '<div class="rm-pp-crumb" style="margin:0 0 1.2em">' . $bc . '</div>' . $content;
+}, 9 );
+
+/* ---------------------------------------------------------------------------
  * [ricoman_area_lookup] — the postcode box.
  * ------------------------------------------------------------------------- */
 add_shortcode( 'ricoman_area_lookup', function ( $atts ) {
