@@ -3,20 +3,24 @@
  * Area finder — postcode → regional "/areas/" page lookup.
  *
  * A visitor types their postcode (full or just the first part). We read the
- * postcode AREA (the 1–2 leading letters, e.g. WA, LL, M) and send them to the
- * matching child page under /areas/ (their local region / rep), exactly like the
- * Stannah locations finder.
+ * postcode, and send them to the matching child page under /areas/ (their local
+ * region / rep), exactly like the Stannah locations finder.
+ *
+ * Matching is two-level, most-specific-first:
+ *   1. the OUTWARD code / district (e.g. CH5, SY20, S40, SK13) — for the handful
+ *      of districts that belong to a different region than their area;
+ *   2. the postcode AREA (the 1–2 leading letters, e.g. WA, LL, M) — the default.
  *
  *  - Drop-in on the /areas/ page with the "Areas · Postcode finder" pattern,
  *    or the [ricoman_area_lookup] shortcode.
  *  - Destinations are auto-discovered: the published children of the /areas/
  *    page (commercial-lighting-north-west, …-london, …). No manual page linking.
- *  - The postcode-area → page map is editable at Ricoman → Area Finder.
- *  - No external service, nothing stored: the postcode is only matched against
- *    the map (client-side when JS is on, server-side 302 otherwise).
+ *  - The map is seeded in code (ricoman_area_map_defaults) so it works on deploy,
+ *    and is fully editable at Ricoman → Area Finder (a saved map overrides the
+ *    seed). No external service, nothing stored about the visitor.
  *
- * Inert until the pattern/shortcode is placed AND the map is filled, so it is
- * safe on both staging and live.
+ * Inert until the pattern/shortcode is placed AND the /areas/ pages exist, so it
+ * is safe on both staging and live.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -64,17 +68,76 @@ function ricoman_area_pages() {
 	return $cache;
 }
 
-/* ---------------------------------------------------------------------------
- * The postcode-area → page map.
- * ------------------------------------------------------------------------- */
-
-/** Stored map: array( 'WA' => page_id, … ). */
-function ricoman_area_map() {
-	$m = get_option( 'ricoman_area_map', array() );
-	return is_array( $m ) ? $m : array();
+/** A /areas/ page by its region key (e.g. 'north-west'), or null. */
+function ricoman_area_page_by_region( $region ) {
+	foreach ( ricoman_area_pages() as $p ) {
+		if ( $p['region'] === $region ) {
+			return $p;
+		}
+	}
+	return null;
 }
 
-/** Normalise a postcode (or partial) to its AREA — the 1–2 leading letters. */
+/* ---------------------------------------------------------------------------
+ * The map: postcode token (AREA letters or OUTWARD code) → region key.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Seeded default map (token => region key). A token is either a postcode AREA
+ * (1–2 letters) or a specific OUTWARD code (letters+digits) that overrides its
+ * area. Districts are checked before areas, so the overrides win.
+ * Supplied by Ricoman, 2026-12-15. Editable at Ricoman → Area Finder.
+ */
+function ricoman_area_map_defaults() {
+	$map = array();
+	$set = function ( $region, $tokens ) use ( &$map ) {
+		foreach ( preg_split( '/\s+/', trim( (string) $tokens ) ) as $t ) {
+			if ( '' !== $t ) {
+				$map[ strtoupper( $t ) ] = $region;
+			}
+		}
+	};
+
+	/* --- Postcode AREAS (letters). Whole city areas (E, N, W, B, L, M, G) are
+	 * mapped as a whole so e.g. E17 also routes; S is whole too, with district
+	 * overrides below. --- */
+	$set( 'channel-islands', 'GY JE' );
+	$set( 'northern-ireland', 'BT' );
+	$set( 'london', 'E N W EC NW SE SW WC BR CR DA EN HA IG KT RM SM TW UB' );
+	$set( 'midlands', 'B CV DE DY HR LE LN NG NN ST SY TF WR WS WV' );
+	$set( 'north-east', 'S BD DH DL DN HD HG HU HX LS NE SR TS WF YO' );
+	$set( 'north-west', 'L M BB BL CA CH CW FY LA OL PR SK WA WN' );
+	$set( 'scotland', 'G AB DD DG EH FK HS IV KA KW KY ML PA PH TD ZE' );
+	$set( 'south', 'AL BA BH BN BS CM CT DT EX GL GU HP LU ME MK OX PL PO RG RH SG SL SN SO SP SS TA TN TQ TR WD' );
+	$set( 'wales', 'CF LD LL NP SA' );
+
+	/* --- "Closest area" for codes not in any region (East Anglia + Isle of Man).
+	 * Best-guess, awaiting confirmation. --- */
+	$set( 'north-west', 'IM' );                 // Isle of Man
+	$set( 'south', 'CB CO IP NR' );             // Cambridge, Colchester, Ipswich, Norwich
+	$set( 'midlands', 'PE' );                   // Peterborough (borderline Midlands/South)
+
+	/* --- District OVERRIDES (more specific than the area above). --- */
+	$set( 'wales', 'CH5 CH6 CH7 CH8 SY15 SY16 SY17 SY18 SY19 SY20 SY21 SY22 SY23 SY24 SY25' );
+	$set( 'midlands', 'S18 S40 S41 S42 S43 S44 S45 S80 S81 SK13 SK17 SK22 SK23' );
+
+	return apply_filters( 'ricoman_area_map_defaults', $map );
+}
+
+/** Live map: a saved (non-empty) option wins, else the seeded default. */
+function ricoman_area_map() {
+	$opt = get_option( 'ricoman_area_map', null );
+	if ( is_array( $opt ) && ! empty( $opt ) ) {
+		return $opt;
+	}
+	return ricoman_area_map_defaults();
+}
+
+/* ---------------------------------------------------------------------------
+ * Parsing a typed postcode.
+ * ------------------------------------------------------------------------- */
+
+/** The AREA — the 1–2 leading letters (e.g. "WA", "LL", "M"), or ''. */
 function ricoman_postcode_area( $pc ) {
 	$pc = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $pc ) );
 	if ( '' !== $pc && preg_match( '/^[A-Z]{1,2}/', $pc, $m ) ) {
@@ -83,22 +146,40 @@ function ricoman_postcode_area( $pc ) {
 	return '';
 }
 
-/** Resolve a postcode (or area) to a destination page URL, or '' if no match. */
-function ricoman_area_resolve_url( $input ) {
-	$area = ricoman_postcode_area( $input );
-	if ( '' === $area ) {
-		return '';
+/** The OUTWARD code (e.g. "CH5", "SY20", "WA4", "SW1A"), or '' if none. */
+function ricoman_postcode_outward( $pc ) {
+	$pc = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $pc ) );
+	// outward = area + district; optionally followed by the 3-char inward code.
+	if ( preg_match( '/^([A-Z]{1,2}[0-9][A-Z0-9]?)(?:[0-9][A-Z]{2})?$/', $pc, $m ) ) {
+		return $m[1];
 	}
-	$map = ricoman_area_map();
-	if ( isset( $map[ $area ] ) ) {
-		$url = get_permalink( (int) $map[ $area ] );
-		return $url ? $url : '';
+	return '';
+}
+
+/** Resolve a typed postcode to a destination page URL, or '' if no match. */
+function ricoman_area_resolve_url( $input ) {
+	$map  = ricoman_area_map();
+	$out  = ricoman_postcode_outward( $input );
+	$area = ricoman_postcode_area( $input );
+	// Outward without any trailing letter (e.g. "SW1A" → "SW1"); our overrides
+	// are letters+digits only.
+	$out_ld = $out;
+	if ( '' !== $out && preg_match( '/^([A-Z]{1,2}[0-9]{1,2})/', $out, $mm ) ) {
+		$out_ld = $mm[1];
+	}
+	foreach ( array( $out, $out_ld, $area ) as $key ) {
+		if ( '' !== $key && isset( $map[ $key ] ) ) {
+			$p = ricoman_area_page_by_region( $map[ $key ] );
+			if ( $p ) {
+				return $p['url'];
+			}
+		}
 	}
 	return '';
 }
 
 /* ---------------------------------------------------------------------------
- * No-JS safe server redirect: /areas/?rm_area=WA4 → the matching page.
+ * No-JS safe server redirect: /areas/?rm_area=CH5 → the matching page.
  * (The /areas/ page has a query string here, so the page cache is bypassed.)
  * ------------------------------------------------------------------------- */
 add_action( 'template_redirect', function () {
@@ -129,12 +210,12 @@ add_shortcode( 'ricoman_area_lookup', function ( $atts ) {
 	// We only RENDER (rather than redirect) when a submitted value didn't match.
 	$nomatch = ( '' !== trim( $tried ) );
 
-	// area → url for instant client-side redirect (no reload when JS is on).
+	// token → url for instant client-side redirect (no reload when JS is on).
 	$jsmap = array();
-	foreach ( ricoman_area_map() as $area => $pid ) {
-		$u = get_permalink( (int) $pid );
-		if ( $u ) {
-			$jsmap[ $area ] = $u;
+	foreach ( ricoman_area_map() as $token => $region ) {
+		$p = ricoman_area_page_by_region( $region );
+		if ( $p ) {
+			$jsmap[ $token ] = $p['url'];
 		}
 	}
 
@@ -194,10 +275,14 @@ add_shortcode( 'ricoman_area_lookup', function ( $atts ) {
 			var map  = <?php echo wp_json_encode( $jsmap ); ?>;
 			var form = root.querySelector('.rm-areafinder-form');
 			var inp  = root.querySelector('#rm-area-in');
-			function area(v){ v=(v||'').toUpperCase().replace(/[^A-Z0-9]/g,''); var m=v.match(/^[A-Z]{1,2}/); return m?m[0]:''; }
+			function norm(v){ return (v||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+			function outward(v){ var m=norm(v).match(/^([A-Z]{1,2}[0-9][A-Z0-9]?)(?:[0-9][A-Z]{2})?$/); return m?m[1]:''; }
+			function area(v){ var m=norm(v).match(/^[A-Z]{1,2}/); return m?m[0]:''; }
 			form && form.addEventListener('submit', function(e){
-				var a = area( inp.value );
-				if ( a && map[a] ) { e.preventDefault(); window.location.href = map[a]; }
+				var o = outward(inp.value), oLD = o, a = area(inp.value), url = '';
+				var m2 = o.match(/^([A-Z]{1,2}[0-9]{1,2})/); if ( m2 ) { oLD = m2[1]; }
+				[o, oLD, a].forEach(function(k){ if ( ! url && k && map[k] ) { url = map[k]; } });
+				if ( url ) { e.preventDefault(); window.location.href = url; }
 				// else let it submit; the server resolves or shows the note.
 			});
 		})();
@@ -226,7 +311,7 @@ add_action( 'init', function () {
 } );
 
 /* ---------------------------------------------------------------------------
- * Admin: Ricoman → Area Finder — edit the postcode-area → page map.
+ * Admin: Ricoman → Area Finder — edit the token → region map.
  * ------------------------------------------------------------------------- */
 add_action( 'admin_menu', function () {
 	add_submenu_page(
@@ -239,38 +324,26 @@ add_action( 'admin_menu', function () {
 	);
 }, 30 );
 
-/** Resolve one import "destination" token to a destination page ID (0 if none). */
+/** Resolve one import "destination" token to a region key (e.g. 'north-west'), or ''. */
 function ricoman_area_resolve_dest( $dest, $pages ) {
 	$dest = trim( (string) $dest );
 	if ( '' === $dest ) {
-		return 0;
+		return '';
 	}
-	// Numeric → a page ID (only if it's one of our /areas/ children).
-	if ( ctype_digit( $dest ) ) {
-		$id = (int) $dest;
-		foreach ( $pages as $p ) {
-			if ( $p['id'] === $id ) {
-				return $id;
-			}
-		}
-		return 0;
-	}
-	$norm = strtolower( trim( $dest ) );
-	$slug = preg_replace( '/[^a-z0-9]+/', '-', $norm );
-	$slug = trim( $slug, '-' );
+	$norm = strtolower( $dest );
+	$slug = trim( preg_replace( '/[^a-z0-9]+/', '-', $norm ), '-' );
 	foreach ( $pages as $p ) {
 		if ( $slug === $p['region'] || $slug === $p['slug'] || 'commercial-lighting-' . $slug === $p['slug'] ) {
-			return $p['id'];
+			return $p['region'];
 		}
 	}
-	// Loose title contains (e.g. "North West page" → the North West page).
+	// Loose title contains (e.g. "North West page" → north-west).
 	foreach ( $pages as $p ) {
-		$t = strtolower( $p['title'] );
-		if ( false !== strpos( $t, $norm ) || false !== strpos( $norm, strtolower( $p['region'] ) ) ) {
-			return $p['id'];
+		if ( false !== strpos( strtolower( $p['title'] ), $norm ) || false !== strpos( $norm, strtolower( $p['region'] ) ) ) {
+			return $p['region'];
 		}
 	}
-	return 0;
+	return '';
 }
 
 add_action( 'admin_post_ricoman_area_map_save', function () {
@@ -288,19 +361,30 @@ add_action( 'admin_post_ricoman_area_map_save', function () {
 		if ( '' === $line || '#' === $line[0] ) {
 			continue;
 		}
-		// "AREA = destination" / "AREA: destination" / "AREA destination".
-		if ( ! preg_match( '/^([A-Za-z]{1,2})\s*[:=,\t ]\s*(.+)$/', $line, $m ) ) {
+		// "TOKEN = destination" — TOKEN is an area (letters) or outward code (letters+digits).
+		if ( ! preg_match( '/^([A-Za-z]{1,2}[0-9]{0,2})\s*[:=,\t ]\s*(.+)$/', $line, $m ) ) {
 			continue;
 		}
-		$area = strtoupper( $m[1] );
-		$pid  = ricoman_area_resolve_dest( $m[2], $pages );
-		if ( $pid ) {
-			$map[ $area ] = $pid;
+		$token  = strtoupper( $m[1] );
+		$region = ricoman_area_resolve_dest( $m[2], $pages );
+		if ( '' !== $region ) {
+			$map[ $token ] = $region;
 		}
 	}
 
 	update_option( 'ricoman_area_map', $map, false );
 	wp_safe_redirect( add_query_arg( array( 'page' => 'ricoman-area-finder', 'saved' => count( $map ) ), admin_url( 'admin.php' ) ) );
+	exit;
+} );
+
+/** Reset to the seeded default map. */
+add_action( 'admin_post_ricoman_area_map_reset', function () {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'Not allowed.', 'ricoman' ) );
+	}
+	check_admin_referer( 'ricoman_area_map_reset' );
+	delete_option( 'ricoman_area_map' );
+	wp_safe_redirect( add_query_arg( array( 'page' => 'ricoman-area-finder', 'reset' => 1 ), admin_url( 'admin.php' ) ) );
 	exit;
 } );
 
@@ -311,60 +395,71 @@ function ricoman_area_finder_screen() {
 	$pages = ricoman_area_pages();
 	$map   = ricoman_area_map();
 
-	// Pre-fill the editor as readable "AREA = region-slug" lines.
-	$by_id = array();
-	foreach ( $pages as $p ) {
-		$by_id[ $p['id'] ] = $p;
-	}
-	$lines = array();
+	// Pre-fill the editor as readable "TOKEN = region" lines.
 	ksort( $map );
-	foreach ( $map as $area => $pid ) {
-		$region = isset( $by_id[ $pid ] ) ? $by_id[ $pid ]['region'] : (string) $pid;
-		$lines[] = $area . ' = ' . $region;
+	$lines = array();
+	foreach ( $map as $token => $region ) {
+		$lines[] = $token . ' = ' . $region;
 	}
 	$editor = implode( "\n", $lines );
+	$saved  = get_option( 'ricoman_area_map', null );
 	?>
 	<div class="wrap">
 		<h1><?php esc_html_e( 'Area Finder', 'ricoman' ); ?></h1>
 		<?php if ( isset( $_GET['saved'] ) ) : ?>
 			<div class="notice notice-success is-dismissible"><p><?php
-				echo esc_html( sprintf( __( 'Saved — %d postcode areas mapped.', 'ricoman' ), (int) $_GET['saved'] ) );
+				echo esc_html( sprintf( __( 'Saved — %d postcodes mapped.', 'ricoman' ), (int) $_GET['saved'] ) );
 			?></p></div>
+		<?php elseif ( isset( $_GET['reset'] ) ) : ?>
+			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Reset to the default map.', 'ricoman' ); ?></p></div>
 		<?php endif; ?>
 
-		<p><?php esc_html_e( 'Map UK postcode areas (the first letters of a postcode) to the /areas/ page each should open. One per line, e.g.:', 'ricoman' ); ?></p>
-		<p><code>WA = north-west</code> &nbsp; <code>LL = wales</code> &nbsp; <code>EC = london</code> &nbsp; <code>BT = northern-ireland</code></p>
+		<p><?php
+			echo is_array( $saved ) && ! empty( $saved )
+				? esc_html__( 'Using your saved map.', 'ricoman' )
+				: esc_html__( 'Using the built-in default map (not yet edited).', 'ricoman' );
+		?></p>
+
+		<p><?php esc_html_e( 'One per line, “postcode = region”. Use a postcode AREA (letters, e.g. WA) or a specific OUTWARD code (letters+digits, e.g. CH5) to override just that district. Districts win over areas.', 'ricoman' ); ?></p>
+		<p><code>WA = north-west</code> &nbsp; <code>LL = wales</code> &nbsp; <code>CH5 = wales</code> &nbsp; <code>S40 = midlands</code></p>
 
 		<?php if ( ! $pages ) : ?>
-			<div class="notice notice-warning"><p><?php esc_html_e( 'No /areas/ child pages found yet. Create the regional pages under the /areas/ page first.', 'ricoman' ); ?></p></div>
+			<div class="notice notice-warning"><p><?php esc_html_e( 'No /areas/ child pages found here yet, so routing has nowhere to send people. Create the regional pages under /areas/ first (or this will start working once they exist).', 'ricoman' ); ?></p></div>
 		<?php endif; ?>
 
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="ricoman_area_map_save">
 			<?php wp_nonce_field( 'ricoman_area_map' ); ?>
-			<textarea name="rm_area_map" rows="18" style="width:100%;max-width:640px;font-family:monospace" placeholder="WA = north-west&#10;LL = wales&#10;EC = london"><?php echo esc_textarea( $editor ); ?></textarea>
-			<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Save map', 'ricoman' ); ?></button></p>
+			<textarea name="rm_area_map" rows="20" style="width:100%;max-width:640px;font-family:monospace"><?php echo esc_textarea( $editor ); ?></textarea>
+			<p>
+				<button type="submit" class="button button-primary"><?php esc_html_e( 'Save map', 'ricoman' ); ?></button>
+			</p>
+		</form>
+
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Reset to the default map? Your edits will be lost.', 'ricoman' ) ); ?>');">
+			<input type="hidden" name="action" value="ricoman_area_map_reset">
+			<?php wp_nonce_field( 'ricoman_area_map_reset' ); ?>
+			<button type="submit" class="button"><?php esc_html_e( 'Reset to default', 'ricoman' ); ?></button>
 		</form>
 
 		<?php if ( $pages ) : ?>
-			<h2><?php esc_html_e( 'Destination pages you can route to', 'ricoman' ); ?></h2>
-			<p class="description"><?php esc_html_e( 'Use the “key” on the right of each page in your map lines (or its page title).', 'ricoman' ); ?></p>
-			<table class="widefat striped" style="max-width:720px">
-				<thead><tr><th><?php esc_html_e( 'Page', 'ricoman' ); ?></th><th><?php esc_html_e( 'Key', 'ricoman' ); ?></th><th><?php esc_html_e( 'Mapped areas', 'ricoman' ); ?></th></tr></thead>
+			<h2><?php esc_html_e( 'Destination pages (region keys)', 'ricoman' ); ?></h2>
+			<table class="widefat striped" style="max-width:760px">
+				<thead><tr><th><?php esc_html_e( 'Page', 'ricoman' ); ?></th><th><?php esc_html_e( 'Key', 'ricoman' ); ?></th><th><?php esc_html_e( 'Postcodes routed here', 'ricoman' ); ?></th></tr></thead>
 				<tbody>
 				<?php foreach ( $pages as $p ) :
-					$areas = array();
-					foreach ( $map as $a => $pid ) {
-						if ( (int) $pid === $p['id'] ) {
-							$areas[] = $a;
+					$tokens = array();
+					foreach ( $map as $t => $region ) {
+						if ( $region === $p['region'] ) {
+							$tokens[] = $t;
 						}
 					}
-					sort( $areas );
+					sort( $tokens );
 					?>
 					<tr>
 						<td><a href="<?php echo esc_url( $p['url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $p['title'] ); ?></a></td>
 						<td><code><?php echo esc_html( $p['region'] ); ?></code></td>
-						<td><?php echo $areas ? esc_html( implode( ', ', $areas ) ) : '<span style="color:#a00">—</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></td>
+						<td><?php echo $tokens ? esc_html( implode( ', ', $tokens ) ) : '—'; ?></td>
 					</tr>
 				<?php endforeach; ?>
 				</tbody>
