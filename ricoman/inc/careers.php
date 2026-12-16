@@ -642,7 +642,7 @@ function ricoman_careers_css() {
 	}
 	$done = true;
 	return '<style id="rm-careers-css">'
-		. '.rm-vaclist{max-width:none;margin:0}'
+		. '.rm-vaclist{max-width:var(--wp--style--global--content-size,1180px);margin-inline:auto}'
 		. '.rm-vaclist-h,.rm-apply-h{margin:0 0 .6em}'
 		. '.rm-vaclist-rows{list-style:none;margin:0 0 1.5em;padding:0;border-top:1px solid #e2e0db}'
 		. '.rm-vacrow-link{display:grid;grid-template-columns:2fr 1.3fr 1.3fr auto;gap:16px;align-items:center;padding:18px 8px;border-bottom:1px solid #e2e0db;text-decoration:none;color:inherit;transition:background .15s}'
@@ -653,8 +653,9 @@ function ricoman_careers_css() {
 		. '@media(max-width:640px){.rm-vacrow-link{grid-template-columns:1fr auto;gap:4px 12px}.rm-vacrow-loc,.rm-vacrow-type{font-size:.85rem}.rm-vacrow-go{grid-column:2;grid-row:1/3}}'
 		. '.rm-vaclist-none,.rm-vaclist-spec{font-size:1rem}'
 		. '.rm-vac-meta{color:var(--muted,#5b6068);font-size:.95rem;margin:.2em 0 1.4em}'
-		. '.rm-apply{margin:2.4em calc(50% - 50vw) 0;padding:clamp(34px,4.5vw,56px) var(--pad,24px);background:#f6f5f2}'
-		. '.rm-apply-inner{max-width:760px;margin-inline:auto}'
+		. '.rm-apply{position:relative;margin-top:2.6em;padding-block:clamp(48px,6vw,88px)}'
+		. '.rm-apply::before{content:"";position:absolute;inset:0 calc(50% - 50vw);background:#f6f5f2;z-index:0}'
+		. '.rm-apply-inner{position:relative;z-index:1;max-width:var(--wp--style--global--content-size,1180px);margin-inline:auto}'
 		. '.rm-apply-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}'
 		. '.rm-apply-grid .rm-apply-role{grid-column:1/-1}'
 		. '@media(max-width:560px){.rm-apply-grid{grid-template-columns:1fr}}'
