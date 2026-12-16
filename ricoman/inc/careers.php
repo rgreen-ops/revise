@@ -20,9 +20,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// deploy-marker: applications-cap v2 (force re-upload).
+
 /** Inbox that new applications are emailed to (filterable). */
 function ricoman_careers_inbox() {
 	return apply_filters( 'ricoman_careers_inbox', 'marketing@ricoman.com' );
+}
+
+/**
+ * Capability required to view/manage applications (and download CVs).
+ * Editor-level by default so marketing managers get in, while keeping CVs away
+ * from authors/contributors. Filter to 'manage_options' to lock to admins only.
+ */
+function ricoman_careers_manage_cap() {
+	return apply_filters( 'ricoman_careers_manage_cap', 'edit_pages' );
 }
 
 /** Allowed CV / cover-letter file types + max size (bytes). */
@@ -89,13 +100,13 @@ add_action( 'init', function () {
 		'supports'     => array( 'title' ),
 		'map_meta_cap' => true,
 		'capabilities' => array(
-			'edit_post'          => 'manage_options',
-			'read_post'          => 'manage_options',
-			'delete_post'        => 'manage_options',
-			'edit_posts'         => 'manage_options',
-			'edit_others_posts'  => 'manage_options',
-			'publish_posts'      => 'manage_options',
-			'read_private_posts' => 'manage_options',
+			'edit_post'          => ricoman_careers_manage_cap(),
+			'read_post'          => ricoman_careers_manage_cap(),
+			'delete_post'        => ricoman_careers_manage_cap(),
+			'edit_posts'         => ricoman_careers_manage_cap(),
+			'edit_others_posts'  => ricoman_careers_manage_cap(),
+			'publish_posts'      => ricoman_careers_manage_cap(),
+			'read_private_posts' => ricoman_careers_manage_cap(),
 			'create_posts'       => 'do_not_allow', // applications only arrive via the form.
 		),
 	) );
@@ -107,7 +118,7 @@ add_action( 'admin_menu', function () {
 		'edit.php?post_type=vacancy',
 		__( 'Applications', 'ricoman' ),
 		__( 'Applications', 'ricoman' ),
-		'manage_options',
+		ricoman_careers_manage_cap(),
 		'edit.php?post_type=rm_application'
 	);
 }, 11 );
@@ -366,7 +377,7 @@ function ricoman_apply_notify( $app_id, $d, $cv, $cover ) {
  * Admin-only secure download of a stored CV / cover letter.
  * ------------------------------------------------------------------------- */
 add_action( 'admin_post_rm_app_download', function () {
-	if ( ! current_user_can( 'manage_options' ) ) {
+	if ( ! current_user_can( ricoman_careers_manage_cap() ) ) {
 		wp_die( esc_html__( 'Not allowed.', 'ricoman' ) );
 	}
 	$app = (int) ( $_GET['app'] ?? 0 );
@@ -494,7 +505,7 @@ add_action( 'save_post_rm_application', function ( $post_id ) {
 	if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
 		return;
 	}
-	if ( ! current_user_can( 'manage_options' ) ) {
+	if ( ! current_user_can( ricoman_careers_manage_cap() ) ) {
 		return;
 	}
 	$statuses = ricoman_application_statuses();
