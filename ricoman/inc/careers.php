@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// deploy-marker: applications-cap v2 (force re-upload).
+// deploy-marker: applications-cap v3 (force re-upload).
 
 /** Inbox that new applications are emailed to (filterable). */
 function ricoman_careers_inbox() {
@@ -33,7 +33,7 @@ function ricoman_careers_inbox() {
  * from authors/contributors. Filter to 'manage_options' to lock to admins only.
  */
 function ricoman_careers_manage_cap() {
-	return apply_filters( 'ricoman_careers_manage_cap', 'edit_pages' );
+	return apply_filters( 'ricoman_careers_manage_cap', 'edit_posts' );
 }
 
 /** Allowed CV / cover-letter file types + max size (bytes). */
