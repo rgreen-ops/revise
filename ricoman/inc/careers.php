@@ -84,7 +84,7 @@ add_action( 'init', function () {
 		),
 		'public'       => false,
 		'show_ui'      => true,
-		'show_in_menu' => 'edit.php?post_type=vacancy',
+		'show_in_menu' => false, // Added explicitly as a submenu under Careers (see admin_menu below) — more reliable than the nested-string form.
 		'show_in_rest' => false,
 		'supports'     => array( 'title' ),
 		'map_meta_cap' => true,
@@ -100,6 +100,17 @@ add_action( 'init', function () {
 		),
 	) );
 } );
+
+/** Applications: list screen as a submenu under the Careers (vacancy) menu. */
+add_action( 'admin_menu', function () {
+	add_submenu_page(
+		'edit.php?post_type=vacancy',
+		__( 'Applications', 'ricoman' ),
+		__( 'Applications', 'ricoman' ),
+		'manage_options',
+		'edit.php?post_type=rm_application'
+	);
+}, 11 );
 
 // Flush rewrite rules once so /careers/<role>/ resolves.
 add_action( 'admin_init', function () {
