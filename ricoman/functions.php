@@ -122,27 +122,9 @@ require_once get_theme_file_path( 'inc/push-live.php' );      // "Push to Live" 
 require_once get_theme_file_path( 'inc/staff.php' );          // Team / staff profiles: tag on news/projects, [ricoman_staff], profile pages.
 require_once get_theme_file_path( 'inc/regions.php' );        // Regional landing pages: region taxonomy (projects+team) + auto projects/agent blocks.
 if ( file_exists( get_theme_file_path( 'inc/area-lookup.php' ) ) ) { require_once get_theme_file_path( 'inc/area-lookup.php' ); } // Area finder: postcode -> /areas/ regional page lookup (guarded so a slow deploy of the new file can't fatal the theme).
-// Careers: vacancy post type + /careers/ page + CV/cover-letter applications.
-// Fresh filename (careers-tool.php) so the deploy uploads it clean. Loaded ONLY
-// when the file ends with its integrity marker, so a half-uploaded file is
-// skipped rather than crashing the theme.
-$rm_careers_file = get_theme_file_path( 'inc/careers-tool.php' );
-if ( is_readable( $rm_careers_file ) ) {
-	$rm_careers_fh = @fopen( $rm_careers_file, 'rb' );
-	if ( $rm_careers_fh ) {
-		$rm_careers_tail = '';
-		if ( 0 === fseek( $rm_careers_fh, -64, SEEK_END ) ) {
-			$rm_careers_tail = (string) fread( $rm_careers_fh, 64 );
-		}
-		fclose( $rm_careers_fh );
-		if ( false !== strpos( $rm_careers_tail, 'ricoman-careers-eof-v1' ) ) {
-			require_once $rm_careers_file;
-		}
-		unset( $rm_careers_tail );
-	}
-	unset( $rm_careers_fh );
-}
-unset( $rm_careers_file );
+// Careers: DISABLED 2026-12-16 — loading it triggers a runtime fatal on this
+// install; reproducing locally before re-enabling. Re-enable by restoring the
+// integrity-checked loader for inc/careers-tool.php.
 require_once get_theme_file_path( 'inc/go-live.php' );        // Go Live: launch pre-flight checklist + one-click finaliser.
 require_once get_theme_file_path( 'inc/configurator-visual.php' ); // Visual (tap-through) variant configurator — per-product alternative to the table.
 
