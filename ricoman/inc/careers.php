@@ -759,3 +759,5 @@ add_action( 'init', function () {
 			. '<!-- wp:shortcode -->[ricoman_vacancies]<!-- /wp:shortcode -->',
 	) );
 } );
+
+/* ricoman-careers-eof-v1 */
