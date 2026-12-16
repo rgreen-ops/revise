@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// deploy-marker: applications-cap v3 (force re-upload).
+// deploy-marker: applications-menu v4 (force re-upload).
 
 /** Inbox that new applications are emailed to (filterable). */
 function ricoman_careers_inbox() {
@@ -95,7 +95,7 @@ add_action( 'init', function () {
 		),
 		'public'       => false,
 		'show_ui'      => true,
-		'show_in_menu' => false, // Added explicitly as a submenu under Careers (see admin_menu below) — more reliable than the nested-string form.
+		'show_in_menu' => 'edit.php?post_type=vacancy', // Nest under the Careers menu; WP handles the screen's parent + access.
 		'show_in_rest' => false,
 		'supports'     => array( 'title' ),
 		'map_meta_cap' => true,
@@ -111,17 +111,6 @@ add_action( 'init', function () {
 		),
 	) );
 } );
-
-/** Applications: list screen as a submenu under the Careers (vacancy) menu. */
-add_action( 'admin_menu', function () {
-	add_submenu_page(
-		'edit.php?post_type=vacancy',
-		__( 'Applications', 'ricoman' ),
-		__( 'Applications', 'ricoman' ),
-		ricoman_careers_manage_cap(),
-		'edit.php?post_type=rm_application'
-	);
-}, 11 );
 
 // Flush rewrite rules once so /careers/<role>/ resolves.
 add_action( 'admin_init', function () {
