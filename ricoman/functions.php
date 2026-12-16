@@ -122,6 +122,7 @@ require_once get_theme_file_path( 'inc/push-live.php' );      // "Push to Live" 
 require_once get_theme_file_path( 'inc/staff.php' );          // Team / staff profiles: tag on news/projects, [ricoman_staff], profile pages.
 require_once get_theme_file_path( 'inc/regions.php' );        // Regional landing pages: region taxonomy (projects+team) + auto projects/agent blocks.
 if ( file_exists( get_theme_file_path( 'inc/area-lookup.php' ) ) ) { require_once get_theme_file_path( 'inc/area-lookup.php' ); } // Area finder: postcode -> /areas/ regional page lookup (guarded so a slow deploy of the new file can't fatal the theme).
+if ( file_exists( get_theme_file_path( 'inc/careers.php' ) ) ) { require_once get_theme_file_path( 'inc/careers.php' ); } // Careers: vacancy post type + /careers/ page + CV/cover-letter applications (guarded).
 require_once get_theme_file_path( 'inc/go-live.php' );        // Go Live: launch pre-flight checklist + one-click finaliser.
 require_once get_theme_file_path( 'inc/configurator-visual.php' ); // Visual (tap-through) variant configurator — per-product alternative to the table.
 
