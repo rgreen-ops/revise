@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// deploy-marker: applications-menu v4 (force re-upload).
+// deploy-marker: applications-menu v5 (re-trigger after FTPS timeout).
 
 /** Inbox that new applications are emailed to (filterable). */
 function ricoman_careers_inbox() {
