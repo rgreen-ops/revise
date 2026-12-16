@@ -95,7 +95,7 @@ add_action( 'init', function () {
 		),
 		'public'       => false,
 		'show_ui'      => true,
-		'show_in_menu' => 'edit.php?post_type=vacancy', // Nest under the Careers menu; WP handles the screen's parent + access.
+		'show_in_menu' => false, // NOT nested in the menu (that fatals here); listed via a custom Applications screen under Careers. Individual records open via post.php.
 		'show_in_rest' => false,
 		'supports'     => array( 'title' ),
 		'map_meta_cap' => true,
@@ -401,6 +401,84 @@ function ricoman_app_download_url( $app_id, $which ) {
 		admin_url( 'admin-post.php?action=rm_app_download&app=' . $app_id . '&f=' . $which ),
 		'rm_app_dl_' . $app_id . '_' . $which
 	);
+}
+
+/* ---------------------------------------------------------------------------
+ * Applications list: a dedicated admin page under the Careers menu.
+ * (The post type is NOT nested via show_in_menu, which fatals on this install;
+ * this custom screen lists them and links each to its post.php review screen.)
+ * ------------------------------------------------------------------------- */
+add_action( 'admin_menu', function () {
+	add_submenu_page(
+		'edit.php?post_type=vacancy',
+		__( 'Applications', 'ricoman' ),
+		__( 'Applications', 'ricoman' ),
+		ricoman_careers_manage_cap(),
+		'ricoman-applications',
+		'ricoman_applications_screen'
+	);
+} );
+
+function ricoman_applications_screen() {
+	if ( ! current_user_can( ricoman_careers_manage_cap() ) ) {
+		wp_die( esc_html__( 'Not allowed.', 'ricoman' ) );
+	}
+	$statuses = ricoman_application_statuses();
+	$q        = new WP_Query( array(
+		'post_type'      => 'rm_application',
+		'post_status'    => 'any',
+		'posts_per_page' => 200,
+		'orderby'        => 'date',
+		'order'          => 'DESC',
+		'no_found_rows'  => true,
+	) );
+
+	echo '<div class="wrap"><h1 class="wp-heading-inline">' . esc_html__( 'Applications', 'ricoman' ) . '</h1><hr class="wp-header-end">';
+	if ( ! $q->have_posts() ) {
+		echo '<p>' . esc_html__( 'No applications yet.', 'ricoman' ) . '</p></div>';
+		return;
+	}
+	echo '<table class="widefat striped"><thead><tr>';
+	echo '<th>' . esc_html__( 'Candidate', 'ricoman' ) . '</th>';
+	echo '<th>' . esc_html__( 'Role', 'ricoman' ) . '</th>';
+	echo '<th>' . esc_html__( 'Contact', 'ricoman' ) . '</th>';
+	echo '<th>' . esc_html__( 'Files', 'ricoman' ) . '</th>';
+	echo '<th>' . esc_html__( 'Status', 'ricoman' ) . '</th>';
+	echo '<th>' . esc_html__( 'Received', 'ricoman' ) . '</th>';
+	echo '<th></th></tr></thead><tbody>';
+	while ( $q->have_posts() ) {
+		$q->the_post();
+		$id    = get_the_ID();
+		$email = get_post_meta( $id, '_rm_app_email', true );
+		$phone = get_post_meta( $id, '_rm_app_phone', true );
+		$role  = get_post_meta( $id, '_rm_app_role', true );
+		$st    = get_post_meta( $id, '_rm_app_status', true );
+		echo '<tr>';
+		echo '<td><strong>' . esc_html( get_the_title() ) . '</strong></td>';
+		echo '<td>' . esc_html( $role ) . '</td>';
+		echo '<td>';
+		if ( $email ) {
+			echo '<a href="mailto:' . esc_attr( $email ) . '">' . esc_html( $email ) . '</a>';
+		}
+		if ( $phone ) {
+			echo '<br>' . esc_html( $phone );
+		}
+		echo '</td>';
+		echo '<td>';
+		if ( get_post_meta( $id, '_rm_app_cv', true ) ) {
+			echo '<a href="' . esc_url( ricoman_app_download_url( $id, 'cv' ) ) . '">' . esc_html__( 'CV', 'ricoman' ) . '</a>';
+		}
+		if ( get_post_meta( $id, '_rm_app_cover', true ) ) {
+			echo ' &middot; <a href="' . esc_url( ricoman_app_download_url( $id, 'cover' ) ) . '">' . esc_html__( 'Cover', 'ricoman' ) . '</a>';
+		}
+		echo '</td>';
+		echo '<td>' . esc_html( isset( $statuses[ $st ] ) ? $statuses[ $st ] : __( 'New', 'ricoman' ) ) . '</td>';
+		echo '<td>' . esc_html( get_the_date() ) . '</td>';
+		echo '<td><a class="button button-small" href="' . esc_url( (string) get_edit_post_link( $id ) ) . '">' . esc_html__( 'Review', 'ricoman' ) . '</a></td>';
+		echo '</tr>';
+	}
+	wp_reset_postdata();
+	echo '</tbody></table></div>';
 }
 
 /* ---------------------------------------------------------------------------
