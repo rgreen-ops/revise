@@ -930,6 +930,10 @@ body:not(.rm-pe-preview) .rm-mediapanel{width:100vw;margin-left:calc(50% - 50vw)
    dropped straight into a page (e.g. the iwocaPay "Partners" band) would
    otherwise glue its text to the left edge and its image to the right edge. */
 .entry-content > .wp-block-columns.alignfull{padding-inline:max(var(--pad),calc((100% - var(--wp--style--global--content-size,1180px)) / 2))!important}
+/* …but a full-bleed feature banner (rm-shout: two covers meeting in the middle)
+   is MEANT to reach the page edges — its covers carry their own inner padding —
+   so exempt it from the hold-in above. */
+.entry-content > .wp-block-columns.alignfull.rm-shout{padding-inline:0!important}
 /* muted/grey paragraphs sitting on a dark cover must read light, not grey */
 .wp-block-cover .has-muted-color{color:rgba(255,255,255,.86)!important}
 .wp-block-cover .rm-eyebrow{color:rgba(255,255,255,.8)}
